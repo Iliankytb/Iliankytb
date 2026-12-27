@@ -1,7 +1,7 @@
 
 local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/Iliankytb/Iliankytb/main/Zentrix"))()
 local selectedTheme = "Default"
-local V = "V.0.36"
+local V = "V.0.37"
 
 library:CreateWindow({
 	Title = "Evade - by Iliankytb",-- Title of the script
@@ -426,9 +426,10 @@ if not part or not highlight or not billboard or not label or not line then retu
 	end
     end)
      if ShowTimer then
-            if workspace.Game.Stats then
-            LabelTimer.Text = tonumber(workspace.Game.Stats:GetAttribute("Timer"))
-            end
+           -- if workspace.Game.Stats then
+            LabelTimer.Text = "Cannot Work"
+			--tonumber(workspace.Game.Stats:GetAttribute("Timer"))
+         --   end
         end
     if game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("Humanoid") then
     if ActiveAutoWin and not cantdoingtheautowinsecurity and not Currentlydoingtheevent then
