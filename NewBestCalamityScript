@@ -1,0 +1,831 @@
+local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/Iliankytb/Iliankytb/main/Zentrix"))()
+local selectedTheme = "Default"
+local V = "V.0.1"
+
+library:CreateWindow({
+	Title = "Calamity - by Iliankytb",-- Title of the script
+	Theme = selectedTheme,--View more theme in my dicord server!
+	Icon = 0,-- 0 = no icon or add number
+	Intro = false,--Intro or no
+	IntroTitle = "Zentrix Library Testing",--the intro title
+	KeyPC = Enum.KeyCode.K,--the key for pc for Open/close the frame
+	Data = {
+		EnableSavingData = true,--Enabling data saver or no
+		DisableNotifyingLoadedData = false,--set it to true for disable the notify when loaded data
+		FolderName = "SaverEvade",--Folder Name,you can change it
+		FileName = "IliankYTB",-- File name for the data saver,you can change it
+	},
+	Discord = {
+		Enabled = false,--enable to copy the discord
+		DiscordLink = "https://discord.gg/E2TqYRsRP4",-- put thr entire Link of discord
+		RememberJoin = false,-- Set this ti false to make them copy the link every time they load the script
+		Duration = 5,-- 5 is the default you can change the number only for remember join
+	},
+	KeySystem = false,--Key System or no
+	KeySettings = {
+		Title = "Zentrix Library Testing Key System",--Title of the key(just like that)
+		Note = "the key is Zentrix",-- The method for obtaining
+		FileName = "Key",-- File name or no for saving the key
+		SaveKey = true,-- saving the key or no
+		GrabKeyFromSite = false,--Coming soon
+		Key = {"Zentrix"},-- the name you can add many name, Exemple "Key","Key2" or you can add a function to add key but i don't really know
+		AddGetKeyButton = false,
+		AddDiscordButton = true,
+		DiscordLink = "NoInviteLink",
+		GetKeyLink = "NoKeyLink",
+	},
+}, function(window)
+local InfoTab = window:CreateTab("Info",0)
+local PlayerTab = window:CreateTab("Player",0)
+local FarmTab = window:CreateTab("Farm",0)
+local EspTab = window:CreateTab("Esp",0)
+local DiscordTab = window:CreateTab("Discord",0)
+local SettingsTab = window:CreateTab("Settings",0)
+local LimitRangerEsp = 100
+local ActiveSpeedBoost,ActiveEspPlayers,ActiveDistanceEsp = false,false,false
+local ParagraphInfoServer = InfoTab:AddParagraph({Title = "",Content = "Loading",Name = "Paragraph1"})
+local DisableLimitRangerEsp = false
+local Currentlydoingtheevent = false
+local ValueSpeed = 16
+local ActivateFly = false
+local AlrActivatedFlyPC = false
+local MarketplaceService = game:GetService("MarketplaceService")
+local infoGameName = MarketplaceService:GetProductInfo(game.GameId)
+
+local UserInputService = game:GetService("UserInputService")
+
+local Version = InfoTab:AddText({
+		Text = "Version:"..V,
+		Name = "VersionScript"
+	})
+window:Notify({
+				Title = "Script Version!",
+				Message = V,
+				Duration = 7.5,
+})
+
+local function getServerInfo()
+	local Players = game:GetService("Players")
+	local playerCount = #Players:GetPlayers()
+	local maxPlayers = game:GetService("Players").MaxPlayers
+	local isStudio = game:GetService("RunService"):IsStudio()
+
+	return {
+		PlaceId = game.PlaceId,
+		JobId = game.JobId,
+		IsStudio = isStudio,
+		CurrentPlayers = playerCount,
+		MaxPlayers = maxPlayers
+	}
+end
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+local IYMouse = Players.LocalPlayer:GetMouse()
+local FLYING = false
+local QEfly = true
+local iyflyspeed = 1
+local vehicleflyspeed = 1
+
+local function sFLY(vfly)
+	repeat wait() until Players.LocalPlayer and Players.LocalPlayer.Character and Players.LocalPlayer.Character:WaitForChild("HumanoidRootPart") and Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+	repeat wait() until IYMouse
+	if flyKeyDown or flyKeyUp then flyKeyDown:Disconnect() flyKeyUp:Disconnect() end
+
+	local T = Players.LocalPlayer.Character:WaitForChild("HumanoidRootPart")
+	local CONTROL = {F = 0, B = 0, L = 0, R = 0, Q = 0, E = 0}
+	local lCONTROL = {F = 0, B = 0, L = 0, R = 0, Q = 0, E = 0}
+	local SPEED = 0
+
+	local function FLY()
+		FLYING = true
+		local BG = Instance.new('BodyGyro')
+		local BV = Instance.new('BodyVelocity')
+		BG.P = 9e4
+		BG.Parent = T
+		BV.Parent = T
+		BG.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+		BG.CFrame = T.CFrame
+		BV.Velocity = Vector3.new(0, 0, 0)
+		BV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+		task.spawn(function()
+			repeat wait()
+				if not vfly and Players.LocalPlayer.Character:FindFirstChildOfClass('Humanoid') then
+					Players.LocalPlayer.Character:FindFirstChildOfClass('Humanoid').PlatformStand = true
+				end
+				if CONTROL.L + CONTROL.R ~= 0 or CONTROL.F + CONTROL.B ~= 0 or CONTROL.Q + CONTROL.E ~= 0 then
+					SPEED = 50
+				elseif not (CONTROL.L + CONTROL.R ~= 0 or CONTROL.F + CONTROL.B ~= 0 or CONTROL.Q + CONTROL.E ~= 0) and SPEED ~= 0 then
+					SPEED = 0
+				end
+				if (CONTROL.L + CONTROL.R) ~= 0 or (CONTROL.F + CONTROL.B) ~= 0 or (CONTROL.Q + CONTROL.E) ~= 0 then
+					BV.Velocity = ((workspace.CurrentCamera.CoordinateFrame.lookVector * (CONTROL.F + CONTROL.B)) + ((workspace.CurrentCamera.CoordinateFrame * CFrame.new(CONTROL.L + CONTROL.R, (CONTROL.F + CONTROL.B + CONTROL.Q + CONTROL.E) * 0.2, 0).p) - workspace.CurrentCamera.CoordinateFrame.p)) * SPEED
+					lCONTROL = {F = CONTROL.F, B = CONTROL.B, L = CONTROL.L, R = CONTROL.R}
+				elseif (CONTROL.L + CONTROL.R) == 0 and (CONTROL.F + CONTROL.B) == 0 and (CONTROL.Q + CONTROL.E) == 0 and SPEED ~= 0 then
+					BV.Velocity = ((workspace.CurrentCamera.CoordinateFrame.lookVector * (lCONTROL.F + lCONTROL.B)) + ((workspace.CurrentCamera.CoordinateFrame * CFrame.new(lCONTROL.L + CONTROL.R, (CONTROL.F + CONTROL.B + CONTROL.Q + CONTROL.E) * 0.2, 0).p) - workspace.CurrentCamera.CoordinateFrame.p)) * SPEED
+				else
+					BV.Velocity = Vector3.new(0, 0, 0)
+				end
+				BG.CFrame = workspace.CurrentCamera.CoordinateFrame
+			until not FLYING
+			CONTROL = {F = 0, B = 0, L = 0, R = 0, Q = 0, E = 0}
+			lCONTROL = {F = 0, B = 0, L = 0, R = 0, Q = 0, E = 0}
+			SPEED = 0
+			BG:Destroy()
+			BV:Destroy()
+			if Players.LocalPlayer.Character:FindFirstChildOfClass('Humanoid') then
+				Players.LocalPlayer.Character:FindFirstChildOfClass('Humanoid').PlatformStand = false
+			end
+		end)
+	end
+	flyKeyDown = IYMouse.KeyDown:Connect(function(KEY)
+		if KEY:lower() == 'w' then
+			CONTROL.F = (vfly and vehicleflyspeed or iyflyspeed)
+		elseif KEY:lower() == 's' then
+			CONTROL.B = - (vfly and vehicleflyspeed or iyflyspeed)
+		elseif KEY:lower() == 'a' then
+			CONTROL.L = - (vfly and vehicleflyspeed or iyflyspeed)
+		elseif KEY:lower() == 'd' then
+			CONTROL.R = (vfly and vehicleflyspeed or iyflyspeed)
+		elseif QEfly and KEY:lower() == 'e' then
+			CONTROL.Q = (vfly and vehicleflyspeed or iyflyspeed)*2
+		elseif QEfly and KEY:lower() == 'q' then
+			CONTROL.E = -(vfly and vehicleflyspeed or iyflyspeed)*2
+		end
+		pcall(function() workspace.CurrentCamera.CameraType = Enum.CameraType.Track end)
+	end)
+	flyKeyUp = IYMouse.KeyUp:Connect(function(KEY)
+		if KEY:lower() == 'w' then
+			CONTROL.F = 0
+		elseif KEY:lower() == 's' then
+			CONTROL.B = 0
+		elseif KEY:lower() == 'a' then
+			CONTROL.L = 0
+		elseif KEY:lower() == 'd' then
+			CONTROL.R = 0
+		elseif KEY:lower() == 'e' then
+			CONTROL.Q = 0
+		elseif KEY:lower() == 'q' then
+			CONTROL.E = 0
+		end
+	end)
+	FLY()
+end
+
+local function NOFLY()
+	FLYING = false
+	if flyKeyDown or flyKeyUp then flyKeyDown:Disconnect() flyKeyUp:Disconnect() end
+	if Players.LocalPlayer.Character:FindFirstChildOfClass('Humanoid') then
+		Players.LocalPlayer.Character:FindFirstChildOfClass('Humanoid').PlatformStand = false
+	end
+	pcall(function() workspace.CurrentCamera.CameraType = Enum.CameraType.Custom end)
+end
+
+local velocityHandlerName = "BodyVelocity"
+local gyroHandlerName = "BodyGyro"
+local mfly1
+local mfly2
+
+local function UnMobileFly()
+	pcall(function()
+		FLYING = false
+		local root = Players.LocalPlayer.Character:WaitForChild("HumanoidRootPart")
+		root:FindFirstChild(velocityHandlerName):Destroy()
+		root:FindFirstChild(gyroHandlerName):Destroy()
+		Players.LocalPlayer.Character:FindFirstChildWhichIsA("Humanoid").PlatformStand = false
+		mfly1:Disconnect()
+		mfly2:Disconnect()
+	end)
+end
+
+local function MobileFly()
+	UnMobileFly()
+	FLYING = true
+
+	local root = Players.LocalPlayer.Character:WaitForChild("HumanoidRootPart")
+	local camera = workspace.CurrentCamera
+	local v3none = Vector3.new()
+	local v3zero = Vector3.new(0, 0, 0)
+	local v3inf = Vector3.new(9e9, 9e9, 9e9)
+
+	local controlModule = require(Players.LocalPlayer.PlayerScripts:WaitForChild("PlayerModule"):WaitForChild("ControlModule"))
+	local bv = Instance.new("BodyVelocity")
+	bv.Name = velocityHandlerName
+	bv.Parent = root
+	bv.MaxForce = v3zero
+	bv.Velocity = v3zero
+
+	local bg = Instance.new("BodyGyro")
+	bg.Name = gyroHandlerName
+	bg.Parent = root
+	bg.MaxTorque = v3inf
+	bg.P = 1000
+	bg.D = 50
+
+	mfly1 = Players.LocalPlayer.CharacterAdded:Connect(function()
+		local bv = Instance.new("BodyVelocity")
+		bv.Name = velocityHandlerName
+		bv.Parent = root
+		bv.MaxForce = v3zero
+		bv.Velocity = v3zero
+
+		local bg = Instance.new("BodyGyro")
+		bg.Name = gyroHandlerName
+		bg.Parent = root
+		bg.MaxTorque = v3inf
+		bg.P = 1000
+		bg.D = 50
+	end)
+
+	mfly2 = RunService.RenderStepped:Connect(function()
+		root = Players.LocalPlayer.Character:WaitForChild("HumanoidRootPart")
+		camera = workspace.CurrentCamera
+		if Players.LocalPlayer.Character:FindFirstChildWhichIsA("Humanoid") and root and root:FindFirstChild(velocityHandlerName) and root:FindFirstChild(gyroHandlerName) then
+			local humanoid = Players.LocalPlayer.Character:FindFirstChildWhichIsA("Humanoid")
+			local VelocityHandler = root:FindFirstChild(velocityHandlerName)
+			local GyroHandler = root:FindFirstChild(gyroHandlerName)
+
+			VelocityHandler.MaxForce = v3inf
+			GyroHandler.MaxTorque = v3inf
+			humanoid.PlatformStand = true
+			GyroHandler.CFrame = camera.CoordinateFrame
+			VelocityHandler.Velocity = v3none
+
+			local direction = controlModule:GetMoveVector()
+			if direction.X > 0 then
+				VelocityHandler.Velocity = VelocityHandler.Velocity + camera.CFrame.RightVector * (direction.X * ((iyflyspeed) * 50))
+			end
+			if direction.X < 0 then
+				VelocityHandler.Velocity = VelocityHandler.Velocity + camera.CFrame.RightVector * (direction.X * ((iyflyspeed) * 50))
+			end
+			if direction.Z > 0 then
+				VelocityHandler.Velocity = VelocityHandler.Velocity - camera.CFrame.LookVector * (direction.Z * ((iyflyspeed) * 50))
+			end
+			if direction.Z < 0 then
+				VelocityHandler.Velocity = VelocityHandler.Velocity - camera.CFrame.LookVector * (direction.Z * ((iyflyspeed) * 50))
+			end
+		end
+	end)
+end
+local ESPs = {}
+local Camera = workspace.CurrentCamera
+local LineESPEnabled = false
+local cantrevivebcidk = false
+
+local function CreateEsp(Char, Color, Text, Parent,num)
+	if not Char or not Parent then return end
+	if Char:FindFirstChild("ESP") and Char:FindFirstChildOfClass("Highlight") then return end
+
+
+	local highlight = Char:FindFirstChildOfClass("Highlight") or Instance.new("Highlight")
+	highlight.Name = "ESP_Highlight"
+	highlight.Adornee = Char
+	highlight.FillColor = Color
+	highlight.FillTransparency = 1
+	highlight.OutlineColor = Color
+	highlight.OutlineTransparency = 0
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.Enabled = false
+	highlight.Parent = Char
+
+
+	local billboard = Char:FindFirstChild("ESP") or Instance.new("BillboardGui")
+	billboard.Name = "ESP"
+	billboard.Size = UDim2.new(0, 50, 0, 25)
+	billboard.AlwaysOnTop = true
+	billboard.StudsOffset = Vector3.new(0, num, 0)
+	billboard.Adornee = Parent
+	billboard.Enabled = false
+	billboard.Parent = Parent
+
+	local label = billboard:FindFirstChildOfClass("TextLabel") or Instance.new("TextLabel")
+	label.Size = UDim2.new(1, 0, 1, 0)
+	label.BackgroundTransparency = 1
+	label.Text = Text
+	label.TextColor3 = Color
+	label.TextScaled = true
+	label.Parent = billboard
+
+	local line = Drawing.new("Line")
+	line.Visible = false
+	line.Color = Color
+	line.Thickness = 1.5
+	line.Transparency = 1
+
+	table.insert(ESPs, {
+		Char = Char,
+		Highlight = highlight,
+		Billboard = billboard,
+		Label = label,
+		Part = Parent,
+		Line = line,
+		Text = Text,
+		Color = Color
+	})
+end
+
+local function KeepEsp(Char, Parent)
+	if not Char or not Char:FindFirstChildOfClass("Highlight") then return end
+	if not Parent or not Parent:FindFirstChildOfClass("BillboardGui") then return end
+
+	for i = #ESPs, 1, -1 do
+		local esp = ESPs[i]
+		if esp.Char == Char then
+			if esp.Highlight then esp.Highlight:Destroy() end
+			if esp.Billboard then esp.Billboard:Destroy() end
+			if esp.Line then esp.Line:Destroy() end
+
+			table.remove(ESPs, i)
+		end
+	end
+end
+
+RunService.RenderStepped:Connect(function()
+task.spawn(function()
+	local updatedInfo = getServerInfo()
+	local updatedContent = string.format(
+		"🎮 Game: %s\n📌 PlaceId: %s\n🔑 JobId: %s\n🧪 IsStudio: %s\n👥 Players: %d/%d",
+infoGameName.Name,
+updatedInfo.PlaceId,
+		updatedInfo.JobId,
+
+		tostring(updatedInfo.IsStudio),
+		updatedInfo.CurrentPlayers,
+updatedInfo.MaxPlayers
+	)
+
+	ParagraphInfoServer:Set({
+		Title = "Info",
+		Content = updatedContent
+	})
+end)
+	local cameraPosition = Camera.CFrame.Position
+	local screenCenter = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+task.spawn(function()
+	for _, esp in ipairs(ESPs) do
+		local part = esp.Part
+		local highlight = esp.Highlight
+		local billboard = esp.Billboard
+		local label = esp.Label
+		local line = esp.Line
+if not part or not highlight or not billboard or not label or not line then return end
+		if part and part.Parent and highlight and billboard then
+			local distance = (cameraPosition - part.Position).Magnitude
+			local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
+			local withinRange = DisableLimitRangerEsp or distance <= LimitRangerEsp
+
+			highlight.Enabled = withinRange and onScreen
+			billboard.Enabled = withinRange and onScreen
+
+			if ActiveDistanceEsp then
+				label.Text = esp.Text .. " (" .. math.floor(distance + 0.5) .. " m)"
+			else
+				label.Text = esp.Text
+			end
+
+			if LineESPEnabled then
+				if onScreen and withinRange then
+					line.Visible = true
+					line.From = screenCenter
+					line.To = Vector2.new(screenPos.X, screenPos.Y)
+				else
+					line.Visible = false
+				end
+			else
+				line.Visible = false
+			end
+		else
+			if line then line.Visible = false end
+		end
+	end
+    end)
+    end)
+
+local function copyToClipboard(text)
+    if setclipboard then
+        setclipboard(text)
+    else
+        warn("setclipboard is not supported in this environment.")
+    end
+end
+local DiscordLink = DiscordTab:AddButton({
+Text = "Discord Link",
+   Name = "DiscordLink",
+   Callback = function()
+copyToClipboard("https://discord.gg/E2TqYRsRP4")
+end,
+})
+
+local EspPlayersToggle = EspTab:AddToggle({
+Text = "Players Esp",
+   Name = "EspPlayersToggle",
+   Default = false,
+   Flag = "EspPlayers",
+   Callback = function(Value)
+end,
+})
+
+
+local PlayerSpeedSlider = PlayerTab:AddSlider({
+Text = "Player Speed",
+   Name = "PlayerSpeedSlider",
+  Min = 0,
+		Max = 2500,
+		Default = 0,
+   Flag = "PSSlider",
+   Callback = function(Value)
+ValueSpeed = Value
+end,
+})
+
+local PlayerActiveModifyingSpeedToggle = PlayerTab:AddToggle({
+Text = "Active Modifying Player Speed",
+   Name = "PlayerActiveModifyingSpeedToggle",
+   Default = false,
+   Flag = "ButtonSpeed1",
+   Callback = function(Value)
+  ActiveSpeedBoost = Value
+end,
+})
+
+local ButtonUnloadCheat = SettingsTab:AddButton({
+Text = "Unload Cheat",
+   Name = "ButtonUnloadCheat",
+   Callback = function()
+
+end,
+})
+local LimitRangerEspSlider = SettingsTab:AddSlider({
+Text =  "Limit Ranger for esp",
+   Name ="LimitRangerEspSlider",
+   Min =25,
+   Max = 1000,
+   Default = 100,
+   Flag = "LimitRangerEsp1",
+   Callback = function(Value)
+LimitRangerEsp = Value
+end,
+})
+local DisableLimitRangerEspToggle = SettingsTab:AddToggle({
+Text =  "Disable Limit Ranger Esp",
+   Name ="DisableLimitRangerEspToggle",
+   Default = false,
+   Flag = "ButtonDLRE",
+   Callback = function(Value)
+  DisableLimitRangerEsp = Value
+end,
+})
+local DistanceEspToggle = SettingsTab:AddToggle({
+Text =  "Activate Distance For Esp",
+   Name ="DistanceEspToggle",
+   Default = false,
+   Flag = "ButtonADFE",
+   Callback = function(Value)
+  ActiveDistanceEsp = Value
+end,
+})
+
+local JobSection = FarmTab:AddSection({
+		Text = "Jobs",
+		Name = "Jobsection",
+	})
+
+local AutoPhoneEnabled = false
+local AutoPhoneAnswerEnabled = false
+
+local phoneState = LocalPlayer:GetAttribute("PhoneState") or "off"
+local lastClockInAt = 0
+local answeredThisRing = false
+local PhoneRemote = game:GetService("ReplicatedStorage"):WaitForChild("Titan"):WaitForChild("Remotes"):WaitForChild("Phone")
+
+if PhoneRemote then
+	PhoneRemote.OnClientEvent:Connect(function(action, data)
+		if action == "State" and type(data) == "table" and type(data.State) == "string" then
+			phoneState = data.State
+		end
+	end)
+end
+
+local function fireCallAction(action)
+	local playerScripts = LocalPlayer:FindFirstChild("PlayerScripts")
+	local missions = playerScripts and playerScripts:FindFirstChild("Missions")
+	local callAction = missions and missions:FindFirstChild("CallAction")
+	if callAction and callAction:IsA("BindableEvent") then
+		callAction:Fire(action)
+	end
+end
+
+local autoPhoneAccumulator = 0
+
+local function autoPhoneTick()
+	local attrState = LocalPlayer:GetAttribute("PhoneState")
+	if type(attrState) == "string" then
+		phoneState = attrState
+	end
+
+	local missionCall = LocalPlayer:GetAttribute("MissionCall")
+
+	if missionCall == "ringing" then
+		if AutoPhoneEnabled and AutoPhoneAnswerEnabled and not answeredThisRing then
+			answeredThisRing = true
+			fireCallAction("answer")
+			window:Notify({
+				Title = "Auto Phone",
+				Message = "Call Answered Automatically",
+				Duration = 3,
+			})
+		end
+	else
+		answeredThisRing = false
+	end
+
+	if not AutoPhoneEnabled then
+		return
+	end
+
+	if phoneState == "off" and missionCall ~= "ringing" and os.clock() - lastClockInAt >= 1.5 then
+		lastClockInAt = os.clock()
+		if PhoneRemote then
+			pcall(function()
+				PhoneRemote:FireServer("In")
+			end)
+		end
+	end
+end
+
+local AutoPhoneConnection = RunService.Heartbeat:Connect(function(deltaTime)
+	autoPhoneAccumulator += deltaTime
+	if autoPhoneAccumulator < 0.25 then
+		return
+	end
+	autoPhoneAccumulator = 0
+	autoPhoneTick()
+end)
+
+local AutoPhoneToggle = FarmTab:AddToggle({
+	Text = "Auto Phone (Clock In)",
+	Name = "AutoPhoneToggle",
+	Default = false,
+	Flag = "AutoPhoneToggle",
+	Callback = function(Value)
+		AutoPhoneEnabled = Value
+	end,
+})
+
+local AutoPhoneAnswerToggle = FarmTab:AddToggle({
+	Text = "Auto Phone (Answer Calls)",
+	Name = "AutoPhoneAnswerToggle",
+	Default = false,
+	Flag = "AutoPhoneAnswerToggle",
+	Callback = function(Value)
+		AutoPhoneAnswerEnabled = Value
+	end,
+})
+
+local AutoCursedEnergyEnabled = false
+local autoCursedEnergyAccumulator = 0
+local autoCursedEnergyCharging = false
+local autoCursedWanted = false
+local autoCEWarned = false
+local AutoCEStartPercent = 30 
+local AutoCEStopPercent = 90 
+local AutoCECurrentAttribute = "CursedEnergy"
+local AutoCEMaxAttribute = "MaxCursedEnergy"
+
+local AutoChargeReplicatedStorage = game:GetService("ReplicatedStorage")
+local AutoChargeEntityPacket = require(
+	AutoChargeReplicatedStorage:WaitForChild("Networking")
+		:WaitForChild("Packets"):WaitForChild("EntityPacket")
+)
+local AutoChargeInput = AutoChargeEntityPacket.Input
+
+local AutoChargeClientInput = AutoChargeReplicatedStorage
+	:WaitForChild("Entity"):WaitForChild("Control"):WaitForChild("ClientInput")
+local AutoChargeEntityReplicator = require(
+	AutoChargeReplicatedStorage:WaitForChild("Entity")
+		:WaitForChild("Replicators"):WaitForChild("EntityReplicator")
+)
+local AutoChargeArgsModule = AutoChargeClientInput:FindFirstChild("Charge")
+
+local function getAutoChargeArgs()
+	local entityWrapper = AutoChargeEntityReplicator.Entity
+	if AutoChargeArgsModule and AutoChargeArgsModule:IsA("ModuleScript") and entityWrapper then
+		local ok, fn = pcall(require, AutoChargeArgsModule)
+		if ok and type(fn) == "function" then
+			local ok2, result = pcall(fn, entityWrapper)
+			if ok2 and result ~= nil then
+				return result
+			end
+		end
+	end
+	return {}
+end
+
+local function setAutoCursedEnergy(pressed)
+	if not AutoChargeInput then
+		return
+	end
+	local args = getAutoChargeArgs()
+	pcall(function()
+		AutoChargeInput:Fire("Charge", pressed, args)
+	end)
+	autoCursedEnergyCharging = pressed
+end
+
+local function getAutoCursedEnergyPercent()
+	local current = LocalPlayer:GetAttribute(AutoCECurrentAttribute)
+	local maximum = LocalPlayer:GetAttribute(AutoCEMaxAttribute)
+	if type(current) ~= "number" or type(maximum) ~= "number" or maximum <= 0 then
+		return nil
+	end
+	return math.clamp(current / maximum * 100, 0, 100)
+end
+
+local AutoCursedEnergyConnection = RunService.Heartbeat:Connect(function(deltaTime)
+	autoCursedEnergyAccumulator += deltaTime
+	if autoCursedEnergyAccumulator < 0.25 then
+		return
+	end
+	autoCursedEnergyAccumulator = 0
+
+	if not AutoCursedEnergyEnabled then
+		if autoCursedEnergyCharging then
+			setAutoCursedEnergy(false)
+		end
+		autoCursedWanted = false
+		return
+	end
+
+	local percent = getAutoCursedEnergyPercent()
+	if percent == nil then
+		if autoCursedEnergyCharging then
+			setAutoCursedEnergy(false)
+		end
+		autoCursedWanted = false
+		if not autoCEWarned then
+			autoCEWarned = true
+			window:Notify({
+				Title = "Auto Cursed Energy",
+				Message = "CursedEnergy/MaxCursedEnergy introuvables",
+				Duration = 5,
+			})
+		end
+		return
+	end
+	autoCEWarned = false
+
+	if percent >= AutoCEStopPercent then
+		autoCursedWanted = false
+	elseif percent <= AutoCEStartPercent then
+		autoCursedWanted = true
+	end
+
+	if autoCursedWanted then
+		if not autoCursedEnergyCharging or LocalPlayer:GetAttribute("CursedCharging") == false then
+			setAutoCursedEnergy(true)
+		end
+	elseif autoCursedEnergyCharging then
+		setAutoCursedEnergy(false)
+	end
+end)
+
+local CESection = FarmTab:AddSection({
+		Text = "Cursed Energy",
+		Name = "CESection",
+	})
+
+local AutoCursedEnergyToggle = FarmTab:AddToggle({
+	Text = "Auto Cursed Energy",
+	Name = "AutoCursedEnergyToggle",
+	Default = false,
+	Flag = "AutoCursedEnergyToggle",
+	Callback = function(Value)
+		AutoCursedEnergyEnabled = Value
+	end,
+})
+
+local AutoCEStartSlider = FarmTab:AddSlider({
+	Text = "Auto CE: start <= %",
+	Name = "AutoCEStartSlider",
+	Min = 0,
+	Max = 100,
+	Default = 30,
+	Flag = "AutoCEStartPercent",
+	Callback = function(Value)
+		AutoCEStartPercent = Value
+	end,
+})
+
+local AutoCEStopSlider = FarmTab:AddSlider({
+	Text = "Auto CE: stop >= %",
+	Name = "AutoCEStopSlider",
+	Min = 0,
+	Max = 100,
+	Default = 90,
+	Flag = "AutoCEStopPercent",
+	Callback = function(Value)
+		AutoCEStopPercent = Value
+	end,
+})
+
+local TraitsToggle = SettingsTab:AddToggle({
+Text =  "Trait for esp",
+   Name ="TraitToggle",
+   Default = false,
+   Flag = "ButtonTTR",
+   Callback = function(Value)
+  LineESPEnabled = Value
+end,
+})
+
+     	local AllAvailableThemes = library:GetAllThemes()
+local ChangeThemeDropdown = SettingsTab:AddDropdown({
+		Text = "Change Theme:",
+		Name = "CTD",
+		Options = AllAvailableThemes,
+		Default = "Default",
+		MultiSelect = false,
+		Flag = "CTD",
+		Callback = function(choice)
+window:ChangeTheme(choice)
+		end
+	})
+
+local PlayerFlySpeedSlider = PlayerTab:AddSlider({
+    Text = "Fly Speed(Recommended to put 1 or below 5!)",
+   Name = "PlayerFlySpeedSlider",
+  Min = 1,
+		Max = 10,
+		Default = 1,
+   Flag = "PlayerFlySpeedSlider",
+   Callback = function(Value)
+iyflyspeed = Value
+end,
+})
+
+local PlayerFlyToggle = PlayerTab:AddToggle({
+    Text = "Fly",
+   Name = "PlayerFlyToggle",
+   Default = false,
+   Flag = "ButtonFly",
+   Callback = function(Value)
+  ActivateFly = Value
+task.spawn(function()
+if not FLYING and ActivateFly then
+			if UserInputService.TouchEnabled then
+				MobileFly()
+			else
+task.spawn(function()
+if not AlrActivatedFlyPC then
+AlrActivatedFlyPC = true
+	local Notif = window:Notify({
+		Title = "Fly!",
+		Message = "When you enable to fly you can press F to fly/unfly (it won't disable the button!)!",
+		Duration = 5,
+	})
+end
+end)
+				NOFLY()
+				wait()
+				sFLY()
+			end
+		elseif FLYING and not ActivateFly then
+			if UserInputService.TouchEnabled then
+				UnMobileFly()
+			else
+				NOFLY()
+			end
+		end
+end)
+end,
+})
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then return end
+	if input.KeyCode == Enum.KeyCode.F then
+		if not FLYING and ActivateFly then
+			if UserInputService.TouchEnabled then
+				MobileFly()
+			else
+				NOFLY()
+				wait()
+				sFLY()
+			end
+		elseif FLYING and ActivateFly then
+			if UserInputService.TouchEnabled then
+				UnMobileFly()
+			else
+				NOFLY()
+			end
+		end
+	end
+end)
+
+library:LoadData()
+
+workspace.DescendantAdded:Connect(function(child)
+end)
+
+workspace.DescendantRemoving:Connect(function(child)
+end)
+
+end)
