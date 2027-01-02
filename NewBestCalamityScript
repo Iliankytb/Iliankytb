@@ -425,7 +425,6 @@ Text = "Players Esp",
 end,
 })
 
-
 local PlayerSpeedSlider = PlayerTab:AddSlider({
 Text = "Player Speed",
    Name = "PlayerSpeedSlider",
@@ -726,6 +725,406 @@ local AutoCEStopSlider = FarmTab:AddSlider({
 	Callback = function(Value)
 		AutoCEStopPercent = Value
 	end,
+})
+
+local CursesSection = FarmTab:AddSection({
+    Text = "Auto Farm Curses",
+    Name = "CursesSection",
+})
+
+local AutoFarmCursesEnabled = false
+local AutoFarmTeleportEnabled = true
+local AutoFarmPositionMode = "Back"
+local AutoFarmDistance = 4
+local AutoFarmSwallowHPPercent = 30
+local AutoFarmCEPercent = 90
+local AutoFarmSkillAction = "Skill"
+
+local AutoFarmWeaponKeyCode = Enum.KeyCode.W
+
+local autoFarmAccumulator = 0
+local autoFarmAttackHeld = false
+local autoFarmSwallowBusy = false
+local autoFarmSwallowEndsAt = 0
+local autoFarmChargingCE = false
+local autoFarmWeaponDrawn = false
+local autoFarmOrbitAngle = 0
+
+local AutoFarmCollectionService = game:GetService("CollectionService")
+local AutoFarmVirtualInputManager = game:GetService("VirtualInputManager")
+
+local AutoFarmInput = AutoChargeInput
+local AutoFarmEntityReplicator = AutoChargeEntityReplicator
+local AutoFarmClientInput = AutoChargeClientInput
+
+local function getAutoFarmArgs(actionName)
+    local entityWrapper = AutoFarmEntityReplicator and AutoFarmEntityReplicator.Entity
+    local argsModule = AutoFarmClientInput and AutoFarmClientInput:FindFirstChild(actionName)
+    if argsModule and argsModule:IsA("ModuleScript") and entityWrapper then
+        local ok, fn = pcall(require, argsModule)
+        if ok and type(fn) == "function" then
+            local ok2, result = pcall(fn, entityWrapper)
+            if ok2 and result ~= nil then
+                return result
+            end
+        end
+    end
+    return {}
+end
+
+local function fireAutoFarmInput(actionName, pressed)
+    if not AutoFarmInput then
+        return
+    end
+    local args
+    if actionName == "M1" and not pressed and workspace.CurrentCamera then
+        args = workspace.CurrentCamera.CFrame.LookVector
+    else
+        args = getAutoFarmArgs(actionName)
+    end
+    pcall(function()
+        AutoFarmInput:Fire(actionName, pressed, args)
+    end)
+end
+
+local function getAutoFarmCEPercent()
+    local current = LocalPlayer:GetAttribute("CursedEnergy")
+    local maximum = LocalPlayer:GetAttribute("MaxCursedEnergy")
+    if type(current) ~= "number" or type(maximum) ~= "number" or maximum <= 0 then
+        return nil
+    end
+    return math.clamp(current / maximum * 100, 0, 100)
+end
+
+local function drawAutoFarmWeapon()
+    pcall(function()
+        local character = LocalPlayer.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
+        if character and humanoid and backpack then
+            for _, tool in ipairs(backpack:GetChildren()) do
+                if tool:IsA("Tool") and tool:GetAttribute("WeaponClass") ~= nil then
+                    humanoid:EquipTool(tool)
+                    break
+                end
+            end
+        end
+    end)
+
+    pcall(function()
+        AutoFarmVirtualInputManager:SendKeyDown(AutoFarmWeaponKeyCode, false)
+        task.delay(0.08, function()
+            pcall(function()
+                AutoFarmVirtualInputManager:SendKeyUp(AutoFarmWeaponKeyCode, false)
+            end)
+        end)
+    end)
+end
+
+local function isFarmCurse(model)
+    if not model or not model:IsA("Model") then
+        return false
+    end
+    if not AutoFarmCollectionService:HasTag(model, "Entity") then
+        return false
+    end
+    if not AutoFarmCollectionService:HasTag(model, "ZoneUser") then
+        return false
+    end
+    if Players:GetPlayerFromCharacter(model) then
+        return false
+    end
+    local humanoid = model:FindFirstChildOfClass("Humanoid")
+    if humanoid and humanoid.Health <= 0 then
+        return false
+    end
+    return true
+end
+
+local function getFarmTargetPosition(model)
+    local part = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+    if part then
+        return part.Position, part
+    end
+    local ok, pivot = pcall(function()
+        return model:GetPivot()
+    end)
+    if ok and pivot then
+        return pivot.Position, nil
+    end
+    return nil, nil
+end
+
+local function getNearestFarmCurse()
+    local character = LocalPlayer.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if not root then
+        return nil, nil, nil
+    end
+
+    local world = workspace:FindFirstChild("World")
+    local entities = world and world:FindFirstChild("Entities")
+    if not entities then
+        return nil, nil, nil
+    end
+
+    local best, bestPos, bestPart, bestDist = nil, nil, nil, math.huge
+    for _, model in ipairs(entities:GetChildren()) do
+        if isFarmCurse(model) then
+            local pos, part = getFarmTargetPosition(model)
+            if pos then
+                local dist = (pos - root.Position).Magnitude
+                if dist < bestDist then
+                    best, bestPos, bestPart, bestDist = model, pos, part, dist
+                end
+            end
+        end
+    end
+    return best, bestPos, bestPart
+end
+
+local function getFarmTargetHealthPercent(model)
+    local humanoid = model:FindFirstChildOfClass("Humanoid")
+    if humanoid and humanoid.MaxHealth > 0 then
+        return math.clamp(humanoid.Health / humanoid.MaxHealth * 100, 0, 100)
+    end
+    return 100
+end
+
+local function getAutoFarmPosition(targetPart, targetPos, dt)
+    local targetCF = targetPart and targetPart.CFrame
+    local fwd = targetCF and Vector3.new(targetCF.LookVector.X, 0, targetCF.LookVector.Z) or Vector3.new(0, 0, 1)
+    if fwd.Magnitude < 0.05 then
+        fwd = Vector3.new(0, 0, 1)
+    else
+        fwd = fwd.Unit
+    end
+
+    local right = fwd:Cross(Vector3.new(0, 1, 0))
+    if right.Magnitude < 0.05 then
+        right = Vector3.new(-fwd.Z, 0, fwd.X)
+    else
+        right = right.Unit
+    end
+
+    local mode = AutoFarmPositionMode
+    if mode == "Front" then
+        return targetPos + fwd * AutoFarmDistance
+    elseif mode == "Back" then
+        return targetPos - fwd * AutoFarmDistance
+    elseif mode == "Right" then
+        return targetPos + right * AutoFarmDistance
+    elseif mode == "Left" then
+        return targetPos - right * AutoFarmDistance
+    elseif mode == "Above" then
+        return targetPos + Vector3.new(0, AutoFarmDistance, 0)
+    elseif mode == "Below" then
+        return targetPos - Vector3.new(0, AutoFarmDistance, 0)
+    elseif mode == "Orbit" then
+        autoFarmOrbitAngle += dt * 1.5
+        local offset = (right * math.cos(autoFarmOrbitAngle) + fwd * math.sin(autoFarmOrbitAngle)) * AutoFarmDistance
+        return targetPos + offset
+    end
+    return targetPos - fwd * AutoFarmDistance
+end
+
+local function autoFarmTick(dt)
+    if not AutoFarmCursesEnabled then
+        if autoFarmAttackHeld then
+            fireAutoFarmInput("M1", false)
+            autoFarmAttackHeld = false
+        end
+        if autoFarmSwallowBusy then
+            fireAutoFarmInput(AutoFarmSkillAction, false)
+            autoFarmSwallowBusy = false
+        end
+        if autoFarmChargingCE then
+            fireAutoFarmInput("Charge", false)
+            autoFarmChargingCE = false
+        end
+        autoFarmWeaponDrawn = false
+        return
+    end
+
+    if autoFarmSwallowBusy then
+        if os.clock() >= autoFarmSwallowEndsAt then
+            fireAutoFarmInput(AutoFarmSkillAction, false)
+            autoFarmSwallowBusy = false
+        end
+        return
+    end
+
+    if autoFarmChargingCE then
+        local pct = getAutoFarmCEPercent()
+        if pct == nil then
+            fireAutoFarmInput("Charge", false)
+            autoFarmChargingCE = false
+        elseif pct >= AutoFarmCEPercent then
+            fireAutoFarmInput("Charge", false)
+            autoFarmChargingCE = false
+            return 
+        end
+        return
+    end
+
+    if LocalPlayer:GetAttribute("Busy") == true then
+        return
+    end
+
+    if not autoFarmWeaponDrawn then
+        drawAutoFarmWeapon()
+        autoFarmWeaponDrawn = true
+        return
+    end
+
+    local character = LocalPlayer.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if not root then
+        return
+    end
+
+    local target, targetPos, targetPart = getNearestFarmCurse()
+    if not target or not targetPos then
+        if autoFarmAttackHeld then
+            fireAutoFarmInput("M1", false)
+            autoFarmAttackHeld = false
+        end
+        return
+    end
+
+    local dest = getAutoFarmPosition(targetPart, targetPos, dt)
+    if AutoFarmTeleportEnabled then
+        if (dest - root.Position).Magnitude > 1.5 then
+            pcall(function()
+                root.CFrame = CFrame.lookAt(dest, targetPos)
+                root.AssemblyLinearVelocity = Vector3.zero
+            end)
+        end
+    else
+        pcall(function()
+            root.CFrame = CFrame.lookAt(root.Position, Vector3.new(targetPos.X, root.Position.Y, targetPos.Z))
+        end)
+    end
+
+    local dist = (targetPos - root.Position).Magnitude
+    if dist > AutoFarmDistance + 2 then
+        if autoFarmAttackHeld then
+            fireAutoFarmInput("M1", false)
+            autoFarmAttackHeld = false
+        end
+        return
+    end
+
+    pcall(function()
+        AutoFarmInput:Fire("Aim", true, targetPos)
+    end)
+
+    local hpPercent = getFarmTargetHealthPercent(target)
+
+    if hpPercent <= AutoFarmSwallowHPPercent then
+        local cePercent = getAutoFarmCEPercent()
+        local ceReady = (cePercent == nil) or (cePercent >= AutoFarmCEPercent)
+
+        if not ceReady then
+            if autoFarmAttackHeld then
+                fireAutoFarmInput("M1", false)
+                autoFarmAttackHeld = false
+            end
+            fireAutoFarmInput("Charge", true)
+            autoFarmChargingCE = true
+            return
+        end
+
+        if autoFarmAttackHeld then
+            fireAutoFarmInput("M1", false)
+            autoFarmAttackHeld = false
+        end
+        fireAutoFarmInput(AutoFarmSkillAction, true)
+        autoFarmSwallowBusy = true
+        autoFarmSwallowEndsAt = os.clock() + 2.3
+        return
+    end
+
+    fireAutoFarmInput("M1", true)
+    autoFarmAttackHeld = true
+end
+
+local AutoFarmCursesConnection = RunService.Heartbeat:Connect(function(deltaTime)
+    autoFarmAccumulator += deltaTime
+    if autoFarmAccumulator < 0.2 then
+        return
+    end
+    local elapsed = autoFarmAccumulator
+    autoFarmAccumulator = 0
+    autoFarmTick(elapsed)
+end)
+
+local AutoFarmCursesToggle = FarmTab:AddToggle({
+    Text = "Auto Farm Curses",
+    Name = "AutoFarmCursesToggle",
+    Default = false,
+    Flag = "AutoFarmCursesToggle",
+    Callback = function(Value)
+        AutoFarmCursesEnabled = Value
+    end,
+})
+
+local AutoFarmTeleportToggle = FarmTab:AddToggle({
+    Text = "Teleport to Curse",
+    Name = "AutoFarmTeleportToggle",
+    Default = true,
+    Flag = "AutoFarmTeleportToggle",
+    Callback = function(Value)
+        AutoFarmTeleportEnabled = Value
+    end,
+})
+
+local AutoFarmPositionDropdown = FarmTab:AddDropdown({
+    Text = "Position Mode",
+    Name = "AutoFarmPositionDropdown",
+    Options = { "Front", "Back", "Left", "Right", "Above", "Below", "Orbit" },
+    Default = "Back",
+    MultiSelect = false,
+    Flag = "AutoFarmPositionMode",
+    Callback = function(choice)
+        AutoFarmPositionMode = choice
+    end,
+})
+
+local AutoFarmDistanceSlider = FarmTab:AddSlider({
+    Text = "Distance (studs)",
+    Name = "AutoFarmDistanceSlider",
+    Min = 2,
+    Max = 15,
+    Default = 4,
+    Flag = "AutoFarmDistance",
+    Callback = function(Value)
+        AutoFarmDistance = Value
+    end,
+})
+
+local AutoFarmSwallowHPSlider = FarmTab:AddSlider({
+    Text = "Swallow when HP <= %",
+    Name = "AutoFarmSwallowHPSlider",
+    Min = 0,
+    Max = 100,
+    Default = 30,
+    Flag = "AutoFarmSwallowHP",
+    Callback = function(Value)
+        AutoFarmSwallowHPPercent = Value
+    end,
+})
+
+local AutoFarmCESlider = FarmTab:AddSlider({
+    Text = "CE % before technique",
+    Name = "AutoFarmCEPercentSlider",
+    Min = 0,
+    Max = 100,
+    Default = 90,
+    Flag = "AutoFarmCEPercent",
+    Callback = function(Value)
+        AutoFarmCEPercent = Value
+    end,
 })
 
 local TraitsToggle = SettingsTab:AddToggle({
